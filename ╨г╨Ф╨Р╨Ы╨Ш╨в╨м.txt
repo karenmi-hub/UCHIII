@@ -1,0 +1,4 @@
+Удалите эти файлы из проекта:
+assets/js/ml.js
+assets/js/trial.js
+ml.html
