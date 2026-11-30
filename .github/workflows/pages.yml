@@ -22,14 +22,37 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Build public site
+      - name: Collect public site files
         run: |
-          python build_site.py
-          cp -r ../uchi-ii-site _site
-          rm -rf _site/.git
+          python3 - <<'PY'
+          import os, shutil, glob
+          hits = [p for p in glob.glob('**/index.html', recursive=True) if not p.startswith(('_site', '.git'))]
+          if not hits:
+              raise SystemExit('index.html not found in repository')
+          root = os.path.dirname(min(hits, key=len)) or '.'
+          print('site root:', root)
+          out = '_site'
+          shutil.rmtree(out, ignore_errors=True)
+          os.makedirs(out)
+          SKIP = {'plan.html'}
+          n = 0
+          for f in glob.glob(os.path.join(root, '*.html')):
+              if os.path.basename(f) not in SKIP:
+                  shutil.copy2(f, out); n += 1
+          for f in ['data.js', 'courses.json', 'sitemap.xml', 'site.webmanifest']:
+              p = os.path.join(root, f)
+              if os.path.exists(p):
+                  shutil.copy2(p, out); n += 1
+              else:
+                  print('WARNING: missing', f)
+          if os.path.isdir(os.path.join(root, 'assets')):
+              shutil.copytree(os.path.join(root, 'assets'), os.path.join(out, 'assets'))
+          else:
+              print('WARNING: no assets folder')
+          open(os.path.join(out, '.nojekyll'), 'w').close()
+          print('copied top-level files:', n)
+          print(sorted(os.listdir(out)))
+          PY
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
